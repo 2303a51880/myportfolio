@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Healthcare Appointment Booking</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 30px;
+      background-color: #f9f9f9;
+    }
+    h1 {
+      color: #2c3e50;
+    }
+    form, .appointments {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      max-width: 400px;
+      margin-bottom: 30px;
+    }
+    input, select, button {
+      width: 100%;
+      margin: 8px 0;
+      padding: 8px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+    }
+    button {
+      background-color: #3498db;
+      color: white;
+      border: none;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #2980b9;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      background: #ecf0f1;
+      margin-bottom: 8px;
+      padding: 10px;
+      border-radius: 5px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Healthcare Appointment Booking</h1>
+
+  <!-- View: Booking Form -->
+  <form id="bookingForm">
+    <label for="name">Your Name:</label>
+    <input type="text" id="name" required>
+
+    <label for="doctor">Select Doctor:</label>
+    <select id="doctor">
+      <option value="Dr. Mehta - Cardiologist">Dr. Mehta - Cardiologist</option>
+      <option value="Dr. Patel - Dentist">Dr. Patel - Dentist</option>
+      <option value="Dr. Sharma - Orthopedic">Dr. Sharma - Orthopedic</option>
+    </select>
+
+    <label for="date">Select Date:</label>
+    <input type="date" id="date" required>
+
+    <label for="time">Select Time:</label>
+    <input type="time" id="time" required>
+
+    <button type="submit">Book Appointment</button>
+  </form>
+
+  <!-- View: Appointment List -->
+  <div class="appointments">
+    <h2>All Appointments</h2>
+    <ul id="appointmentList"></ul>
+  </div>
+
+  <script>
+    // ===== Model =====
+    const model = {
+      getAppointments() {
+        return JSON.parse(localStorage.getItem('appointments') || '[]');
+      },
+      addAppointment(appointment) {
+        const appointments = model.getAppointments();
+        appointments.push(appointment);
+        localStorage.setItem('appointments', JSON.stringify(appointments));
+      }
+    };
+
+    // ===== View =====
+    const view = {
+      showAppointments(list) {
+        const container = document.getElementById('appointmentList');
+        container.innerHTML = '';
+        if (list.length === 0) {
+          container.innerHTML = '<li>No appointments yet.</li>';
+          return;
+        }
+        list.forEach(a => {
+          const li = document.createElement('li');
+          li.textContent = `${a.name} → ${a.doctor} on ${a.date} at ${a.time}`;
+          container.appendChild(li);
+        });
+      },
+      showMessage(msg) {
+        alert(msg);
+      }
+    };
+
+    // ===== Controller =====
+    const controller = {
+      init() {
+        const form = document.getElementById('bookingForm');
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('name').value.trim();
+          const doctor = document.getElementById('doctor').value;
+          const date = document.getElementById('date').value;
+          const time = document.getElementById('time').value;
+
+          if (!name || !date || !time) {
+            view.showMessage('Please fill all fields!');
+            return;
+          }
+
+          model.addAppointment({ name, doctor, date, time });
+          view.showMessage('Appointment booked successfully!');
+          form.reset();
+          controller.loadAppointments();
+        });
+
+        controller.loadAppointments();
+      },
+      loadAppointments() {
+        const appointments = model.getAppointments();
+        view.showAppointments(appointments);
+      }
+    };
+
+    // Initialize app
+    controller.init();
+  </script>
+</body>
+</html>
