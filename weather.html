@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Local Weather App</title>
+  <style>
+    body {
+      font-family: "Poppins", Arial, sans-serif;
+      background: linear-gradient(135deg, #1e3c72, #2a5298);
+      color: #fff;
+      margin: 0;
+      height: 100vh;
+      display: flex;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 300px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      padding: 30px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 2px 0 10px rgba(0,0,0,0.2);
+    }
+
+    .sidebar h2 {
+      text-align: center;
+      margin-bottom: 20px;
+      font-weight: 600;
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    select, button {
+      padding: 10px;
+      border: none;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    select {
+      background: #fff;
+      color: #333;
+    }
+
+    button {
+      background: #4facfe;
+      color: #fff;
+      transition: background 0.3s;
+    }
+
+    button:hover {
+      background: #00c6ff;
+    }
+
+    footer {
+      font-size: 12px;
+      text-align: center;
+      opacity: 0.7;
+    }
+
+    /* Main weather panel */
+    .main {
+      flex: 1;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    #cityName {
+      font-size: 24px;
+      font-weight: 600;
+      margin-bottom: 20px;
+    }
+
+    .weather-box {
+      background: rgba(255, 255, 255, 0.15);
+      padding: 30px;
+      border-radius: 15px;
+      width: 400px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+    }
+
+    .temp {
+      font-size: 64px;
+      font-weight: 700;
+      margin: 10px 0;
+    }
+
+    .condition {
+      font-style: italic;
+      opacity: 0.9;
+      margin-bottom: 10px;
+    }
+
+    .details {
+      font-size: 18px;
+      line-height: 1.6;
+    }
+
+    @media (max-width: 768px) {
+      body { flex-direction: column; }
+      .sidebar { width: 100%; flex-direction: row; justify-content: center; align-items: center; gap: 10px; }
+      .main { padding: 20px; }
+      .weather-box { width: 100%; max-width: 350px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <div>
+      <h2>🌦 Local Weather App</h2>
+      <div class="controls">
+        <select id="city">
+          <option value="" selected disabled>-- Select City --</option>
+          <option value="17.3850,78.4867">Hyderabad</option>
+          <option value="17.9784,79.5941">Warangal</option>
+          <option value="18.6725,78.0941">Nizamabad</option>
+          <option value="18.4386,79.1288">Karimnagar</option>
+          <option value="17.2473,80.1514">Khammam</option>
+        </select>
+
+        <button id="fetchBtn">Get Weather</button>
+        <button id="refreshBtn">Refresh</button>
+        <button id="toggleUnit">Switch to °F</button>
+      </div>
+    </div>
+    <footer>Powered by Open-Meteo API</footer>
+  </div>
+
+  <div class="main">
+    <div id="cityName">Select a city to view weather</div>
+    <div class="weather-box" id="display">
+      <div class="temp">-- °C</div>
+      <div class="condition">No data yet</div>
+      <div class="details">💨 Wind: -- km/h<br>🕒 Updated: --</div>
+    </div>
+  </div>
+
+  <script>
+    const citySelect = document.getElementById('city');
+    const fetchBtn = document.getElementById('fetchBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const toggleBtn = document.getElementById('toggleUnit');
+    const cityName = document.getElementById('cityName');
+    const display = document.getElementById('display');
+
+    let currentCity = null;
+    let currentTempC = null;
+    let currentWind = null;
+    let currentCondition = null;
+    let currentTime = null;
+    let useCelsius = true;
+
+    const weatherDescriptions = {
+      0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
+      45: "Fog", 48: "Depositing rime fog", 51: "Light drizzle",
+      53: "Moderate drizzle", 55: "Dense drizzle",
+      61: "Slight rain", 63: "Moderate rain", 65: "Heavy rain",
+      80: "Rain showers", 81: "Moderate rain showers", 82: "Violent rain showers",
+      95: "Thunderstorm", 96: "Thunderstorm with hail", 99: "Severe thunderstorm with hail"
+    };
+
+    function updateDisplay() {
+      if (currentTempC === null) return;
+      const temp = useCelsius ? currentTempC : (currentTempC * 9/5 + 32).toFixed(1);
+      const unit = useCelsius ? "°C" : "°F";
+      display.innerHTML = `
+        <div class="temp">${temp} ${unit}</div>
+        <div class="condition">${currentCondition}</div>
+        <div class="details">
+          💨 Wind: ${currentWind} km/h<br>
+          🕒 Updated: ${currentTime.replace("T", " ")}
+        </div>
+      `;
+    }
+
+    async function fetchWeather(lat, lon) {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto`;
+      display.innerHTML = `<div class="condition">Fetching weather...</div>`;
+      try {
+        const resp = await fetch(url);
+        const data = await resp.json();
+        const cw = data.current_weather;
+        if (!cw) {
+          display.innerHTML = `<div class="condition">No weather data available.</div>`;
+          return;
+        }
+        currentTempC = cw.temperature;
+        currentWind = cw.windspeed;
+        currentCondition = weatherDescriptions[cw.weathercode] || "Unknown";
+        currentTime = cw.time;
+        updateDisplay();
+      } catch {
+        display.innerHTML = `<div class="condition">Error fetching data.</div>`;
+      }
+    }
+
+    fetchBtn.addEventListener('click', () => {
+      const val = citySelect.value;
+      if (!val) return alert('Please choose a city.');
+      const [lat, lon] = val.split(',').map(Number);
+      const cityText = citySelect.options[citySelect.selectedIndex].text;
+      cityName.textContent = `Weather in ${cityText}`;
+      currentCity = { lat, lon };
+      fetchWeather(lat, lon);
+    });
+
+    refreshBtn.addEventListener('click', () => {
+      if (!currentCity) return alert('Fetch a city first.');
+      fetchWeather(currentCity.lat, currentCity.lon);
+    });
+
+    toggleBtn.addEventListener('click', () => {
+      useCelsius = !useCelsius;
+      toggleBtn.textContent = useCelsius ? "Switch to °F" : "Switch to °C";
+      updateDisplay();
+    });
+  </script>
+</body>
+</html>
